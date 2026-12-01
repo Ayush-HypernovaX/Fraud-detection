@@ -95,9 +95,9 @@ def compute_summary_measures(db_path: Optional[Path] = None) -> Dict[str, Any]:
     m6_total_dupes = l1_drops + l2_drops
     m6_dupe_pct = (m6_total_dupes / raw_tx_rows * 100.0) if raw_tx_rows > 0 else 0.0
 
-    # M7: Review load
+    # M7: Review load & reviewed progress
     # queue size at default threshold, with counts by severity
-    queue_records = conn.execute("SELECT risk_score FROM review_queue WHERE risk_score >= ?;", (config.QUEUE_DEFAULT_MIN_SCORE,)).fetchall()
+    queue_records = conn.execute("SELECT payment_id, risk_score FROM review_queue WHERE risk_score >= ?;", (config.QUEUE_DEFAULT_MIN_SCORE,)).fetchall()
     m7_queue_size = len(queue_records)
     severity_counts = {"CRITICAL": 0, "HIGH": 0, "MEDIUM": 0, "LOW": 0}
     for r in queue_records:
@@ -110,6 +110,13 @@ def compute_summary_measures(db_path: Optional[Path] = None) -> Dict[str, Any]:
             severity_counts["MEDIUM"] += 1
         else:
             severity_counts["LOW"] += 1
+
+    m8_reviewed_count = conn.execute("""
+    SELECT COUNT(DISTINCT d.payment_id) AS c
+    FROM review_decisions d
+    JOIN review_queue q ON d.payment_id = q.payment_id
+    WHERE q.risk_score >= ?;
+    """, (config.QUEUE_DEFAULT_MIN_SCORE,)).fetchone()["c"]
 
     # Financial volumes
     tot_captured_rupees = tot_captured_minor / 100.0
@@ -201,6 +208,7 @@ def compute_summary_measures(db_path: Optional[Path] = None) -> Dict[str, Any]:
         "M6_duplicate_noise_pct": m6_dupe_pct,
         "M7_queue_size": m7_queue_size,
         "M7_severity_counts": severity_counts,
+        "M8_reviewed_count": m8_reviewed_count,
         "M8_quality": m8_quality,
         "top_merchants": top_merchants_list,
         "top_rules": top_rules_list,

@@ -17,8 +17,8 @@ def render() -> None:
     st.caption("One row per payment reconciling authorize, capture, void/fail, and refund events.")
 
     filters = get_filters()
-    active_count = sum(1 for k, v in filters.items() if v)
-    components.render_filter_summary(active_count, clear_filters)
+    active_count = sum(1 for v in filters.values() if v)
+    components.render_filter_summary(active_count, clear_filters, filters)
 
     # ── Controls ──
     col_ctrl1, col_ctrl2 = st.columns([3, 1])
@@ -61,7 +61,6 @@ def render() -> None:
     display_df["Captured (₹)"] = (display_df["captured_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
     display_df["Refunded (₹)"] = (display_df["refunded_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
     display_df["Net (₹)"] = (display_df["net_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
-    display_df["Settled (₹)"] = (display_df["settled_minor"].fillna(0) / 100.0).apply(lambda x: f"₹{x:,.2f}")
 
     table_cols = [
         "payment_id", "customer_id", "merchant_name", "channel", "payment_method",
@@ -78,7 +77,7 @@ def render() -> None:
     st.caption("Click a row to inspect its lifecycle drawer.")
     event = st.dataframe(
         display_df[table_cols].rename(columns=renamed_cols),
-        use_container_width=True, hide_index=True,
+        width="stretch", hide_index=True,
         selection_mode="single-row", on_select="rerun",
         key="ledger_table",
     )
@@ -114,9 +113,9 @@ def render() -> None:
             st.markdown(f'<div style="margin-top:20px;" class="{css_cls}">{icon}</div>', unsafe_allow_html=True)
 
         fig_time = charts.fig_case_timeline(case_data["events"], case_data["refunds"])
-        st.plotly_chart(fig_time, use_container_width=True)
+        st.plotly_chart(fig_time, width="stretch")
 
-        if st.button("🔍 Open Full Case Detail", key="btn_open_case_from_ledger"):
+        if st.button("🔍 Open Full Case Detail", key="btn_open_case_from_ledger", type="primary"):
             set_selected_payment_id(selected_pid)
             st.switch_page("pages/case_detail.py")
 

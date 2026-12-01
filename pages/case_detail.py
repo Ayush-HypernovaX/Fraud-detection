@@ -27,8 +27,8 @@ def render() -> None:
             key="case_search_input",
         )
     with col_s2:
-        st.write("")  # align vertically
-        if st.button("Load Case", key="btn_load_case", type="primary"):
+        st.write("")
+        if st.button("Load Case", key="btn_load_case", type="primary", width="stretch"):
             if search_pid.strip():
                 set_selected_payment_id(search_pid.strip().upper())
                 st.rerun()
@@ -83,6 +83,19 @@ def render() -> None:
             unsafe_allow_html=True,
         )
 
+    # ── Payment Economics Strip ──
+    st.write("")
+    e1, e2, e3, e4 = st.columns(4)
+    with e1:
+        components.render_kpi_card("Channel / Method", f"{l_rec.get('channel')} · {l_rec.get('payment_method')}", accent="blue")
+    with e2:
+        components.render_kpi_card("Captured", components.format_rupees(l_rec.get("captured_minor")), accent="green", subtitle=f"{l_rec.get('capture_count', 0)} capture(s), {l_rec.get('attempt_count', 0)} attempt(s)")
+    with e3:
+        components.render_kpi_card("Refunded", components.format_rupees(l_rec.get("refunded_minor")), accent="amber")
+    with e4:
+        net_val = l_rec.get("net_minor", 0)
+        components.render_kpi_card("Net Settlement", components.format_rupees(net_val), accent="red" if net_val < 0 else "green")
+
     st.divider()
 
     # ── Why It Is Flagged ──
@@ -96,9 +109,8 @@ def render() -> None:
         for _, f_row in findings_df.iterrows():
             pts_color = "#991B1B" if f_row["points"] >= 30 else "#EA580C" if f_row["points"] >= 20 else "#D97706"
             pts_bg = "#FEE2E2" if f_row["points"] >= 30 else "#FFEDD5" if f_row["points"] >= 20 else "#FEF3C7"
-            border_color = pts_color
             st.markdown(
-                f"""<div class="finding-card" style="border-left:4px solid {border_color};">
+                f"""<div class="finding-card" style="border-left:4px solid {pts_color};">
                     <div class="rule-header">
                         <span class="rule-name">[{f_row['rule_id']}] {f_row['rule_name']}</span>
                         <span class="rule-points" style="background:{pts_bg};color:{pts_color};">+{f_row['points']} PTS</span>
@@ -114,7 +126,7 @@ def render() -> None:
     # ── Timeline ──
     st.markdown("##### ⏱️ Event & Refund Timeline")
     fig_tl = charts.fig_case_timeline(case_data["events"], case_data["refunds"])
-    st.plotly_chart(fig_tl, use_container_width=True)
+    st.plotly_chart(fig_tl, width="stretch")
 
     st.divider()
 
@@ -129,21 +141,21 @@ def render() -> None:
         if df_ev.empty:
             components.render_empty_state("No cleaned events found.")
         else:
-            st.dataframe(df_ev, use_container_width=True, hide_index=True)
+            st.dataframe(df_ev, width="stretch", hide_index=True)
 
     with tab_dropped:
         df_dr = case_data["dropped_events"]
         if df_dr.empty:
             st.info("No duplicate events were dropped for this payment.")
         else:
-            st.dataframe(df_dr, use_container_width=True, hide_index=True)
+            st.dataframe(df_dr, width="stretch", hide_index=True)
 
     with tab_refunds:
         df_rf = case_data["refunds"]
         if df_rf.empty:
             st.info("No refunds initiated on this payment.")
         else:
-            st.dataframe(df_rf, use_container_width=True, hide_index=True)
+            st.dataframe(df_rf, width="stretch", hide_index=True)
 
     with tab_status:
         s_rec = case_data["status"]
@@ -166,8 +178,10 @@ def render() -> None:
             st.markdown(f"`{cust['customer_id']}` · {cust['full_name']}")
             st.caption(f"📍 {cust['home_city']} · KYC: `{cust['kyc_tier']}`")
             if not case_data["customer_other"].empty:
-                with st.expander(f"Other payments ({len(case_data['customer_other'])})"):
-                    st.dataframe(case_data["customer_other"], hide_index=True, use_container_width=True)
+                c_oth = case_data["customer_other"].copy()
+                c_oth["Amount (₹)"] = (c_oth["captured_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
+                with st.expander(f"Other payments ({len(c_oth)})"):
+                    st.dataframe(c_oth[["payment_id", "Amount (₹)", "expected_state", "first_event_ts"]], hide_index=True, width="stretch")
         else:
             st.caption("Customer record not available.")
 
@@ -178,8 +192,10 @@ def render() -> None:
             st.markdown(f"`{merch['merchant_id']}` · {merch['merchant_name']}")
             st.caption(f"🏷️ {merch['category']} · Risk: `{merch['risk_tier']}`")
             if not case_data["merchant_other"].empty:
-                with st.expander(f"Other payments ({len(case_data['merchant_other'])})"):
-                    st.dataframe(case_data["merchant_other"], hide_index=True, use_container_width=True)
+                m_oth = case_data["merchant_other"].copy()
+                m_oth["Amount (₹)"] = (m_oth["captured_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
+                with st.expander(f"Other payments ({len(m_oth)})"):
+                    st.dataframe(m_oth[["payment_id", "Amount (₹)", "expected_state", "first_event_ts"]], hide_index=True, width="stretch")
         else:
             st.caption("Merchant record not available.")
 
@@ -191,7 +207,7 @@ def render() -> None:
             st.caption(f"👤 {dev['distinct_customers_30d']} customers · ❌ {dev['failed_ratio_30d']*100:.1f}% fail · {dev['os']}/{dev['country']}")
             if not case_data["device_other"].empty:
                 with st.expander(f"Other users ({len(case_data['device_other'])})"):
-                    st.dataframe(case_data["device_other"], hide_index=True, use_container_width=True)
+                    st.dataframe(case_data["device_other"], hide_index=True, width="stretch")
         else:
             st.caption("No device identifier associated.")
 
@@ -226,7 +242,7 @@ def render() -> None:
         else:
             st.dataframe(
                 df_dec[["id", "decision", "reviewer", "decided_at", "note"]],
-                use_container_width=True, hide_index=True,
+                width="stretch", hide_index=True,
             )
 
 

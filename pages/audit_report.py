@@ -39,6 +39,7 @@ def render() -> None:
             file_name="payment_anomaly_audit_report.md",
             mime="text/markdown",
             key="btn_download_report_md",
+            width="stretch",
         )
     with dl_col2:
         st.download_button(
@@ -47,6 +48,7 @@ def render() -> None:
             file_name="payment_anomaly_audit_report.html",
             mime="text/html",
             key="btn_download_report_html",
+            width="stretch",
         )
 
     st.divider()

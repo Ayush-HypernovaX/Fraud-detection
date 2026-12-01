@@ -18,8 +18,8 @@ def render() -> None:
     st.caption("Ranked anomalies requiring manual triage with transparent rule evidence and bulk decisioning.")
 
     filters = get_filters()
-    active_count = sum(1 for k, v in filters.items() if v)
-    components.render_filter_summary(active_count, clear_filters)
+    active_count = sum(1 for v in filters.values() if v)
+    components.render_filter_summary(active_count, clear_filters, filters)
 
     # ── Controls ──
     ctrl_col1, ctrl_col2, ctrl_col3 = st.columns([2, 1, 1])
@@ -29,20 +29,20 @@ def render() -> None:
             min_value=1, max_value=100,
             value=config.QUEUE_DEFAULT_MIN_SCORE,
             help="Filter queue items with risk score at or above this threshold.",
-            key="slider_min_score"
+            key="slider_min_score",
         )
     with ctrl_col2:
         decision_filter = st.selectbox(
             "Decision Status",
             options=["ALL", "UNREVIEWED", "CONFIRMED_ISSUE", "FALSE_POSITIVE", "NEEDS_ESCALATION", "NEEDS_MORE_INFO"],
-            key="queue_decision_filter"
+            key="queue_decision_filter",
         )
     with ctrl_col3:
         sort_by = st.selectbox(
             "Sort Order",
             options=["priority", "exposure", "rules"],
             format_func=lambda x: {"priority": "⚡ Risk Priority", "exposure": "💰 Money at Risk", "rules": "📋 Rules Fired"}[x],
-            key="queue_sort_by"
+            key="queue_sort_by",
         )
 
     queue_df = store.get_queue(
@@ -68,7 +68,7 @@ def render() -> None:
     with prog_col3:
         st.markdown(f"**{total - reviewed_count:,}** pending")
 
-    st.write("")  # spacer
+    st.caption("Select 1 row to inspect its Case Detail, or select multiple rows for Bulk Decisioning.")
 
     # ── Queue table ──
     display_df = queue_df.copy()
@@ -86,8 +86,13 @@ def render() -> None:
 
     event = st.dataframe(
         display_df[table_cols].rename(columns=renamed_cols),
-        use_container_width=True, hide_index=True,
+        width="stretch", hide_index=True,
         selection_mode="multi-row", on_select="rerun",
+        column_config={
+            "Score": st.column_config.ProgressColumn("Score", min_value=0, max_value=100, format="%d"),
+            "#": st.column_config.NumberColumn("#", width="small"),
+            "Rules": st.column_config.NumberColumn("Rules", width="small"),
+        },
         key="review_queue_table",
     )
 
@@ -96,7 +101,7 @@ def render() -> None:
     # ── Single case jump ──
     if len(selected_indices) == 1:
         single_pid = queue_df.iloc[selected_indices[0]]["payment_id"]
-        if st.button(f"🔍 Open Case Detail for {single_pid}", key="btn_open_selected_case"):
+        if st.button(f"🔍 Open Case Detail for {single_pid}", key="btn_open_selected_case", type="primary"):
             set_selected_payment_id(single_pid)
             st.switch_page("pages/case_detail.py")
 

@@ -5,6 +5,7 @@ Reads: Streamlit configuration and multipage routing.
 Returns: Multipage navigation shell with global sidebar filters.
 """
 
+import threading
 import streamlit as st
 from ui.state import init_session_state
 from ui.styles import get_custom_css
@@ -12,7 +13,7 @@ from ui.filters import render_sidebar
 
 # Configure page shell
 st.set_page_config(
-    page_title="Transaction Anomaly Monitor",
+    page_title="SentinelPay · Transaction Anomaly Monitor",
     page_icon="🛡️",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -35,14 +36,22 @@ try:
 except ImportError:
     run_pipeline = None
 
-# Auto-seed synthetic transaction database on first launch (turnkey for Streamlit Cloud deployment)
+
+@st.cache_resource
+def _get_init_lock() -> threading.Lock:
+    """Single-process lock preventing concurrent cold-start SQLite seeding races."""
+    return threading.Lock()
+
+
+# Auto-seed synthetic transaction database on first launch (safe for Streamlit Cloud)
 if store is not None and run_pipeline is not None:
-    try:
-        if not store.get_latest_run():
-            with st.spinner("Initializing transaction database for first launch..."):
-                run_pipeline(seed=42)
-    except Exception:
-        pass
+    with _get_init_lock():
+        try:
+            if not store.get_latest_run():
+                with st.spinner("Initializing transaction database for first launch..."):
+                    run_pipeline(seed=42)
+        except Exception as exc:
+            st.error(f"Database initialization failed: {exc}")
 
 # Render global sidebar
 render_sidebar(store_module=store, pipeline_runner=run_pipeline)

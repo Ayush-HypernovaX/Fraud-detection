@@ -23,8 +23,9 @@ def get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
         db_path = config.DB_PATH
     db_path = Path(db_path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, timeout=30.0)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000;")
     conn.execute("PRAGMA journal_mode = WAL;")
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
@@ -229,6 +230,7 @@ def init_db(db_path: Optional[Path] = None) -> None:
         conn.execute("""
         CREATE VIEW review_queue AS
         SELECT l.payment_id, l.customer_id, l.merchant_id, l.device_id,
+               l.payment_method, l.channel, l.first_event_ts,
                l.captured_minor, l.refunded_minor, l.net_minor, l.expected_state, l.reported_status,
                MIN(100, SUM(f.points)) AS risk_score,
                COUNT(DISTINCT f.rule_id) AS rules_fired,
@@ -358,6 +360,27 @@ def _build_filter_clause(
         clauses.append(f"{alias}.channel IN ({ph})")
         params.extend(channels)
 
+    # Severities
+    severities = filters.get("severities") if include_severity else None
+    if severities:
+        band_bounds = {
+            "CRITICAL": (70, 100),
+            "HIGH": (40, 69),
+            "MEDIUM": (20, 39),
+            "LOW": (1, 19),
+        }
+        sev_conds = []
+        for sev in severities:
+            if sev in band_bounds:
+                lo, hi = band_bounds[sev]
+                if alias == "q":
+                    sev_conds.append("(q.risk_score BETWEEN ? AND ?)")
+                else:
+                    sev_conds.append(f"{alias}.payment_id IN (SELECT payment_id FROM review_queue WHERE risk_score BETWEEN ? AND ?)")
+                params.extend([lo, hi])
+        if sev_conds:
+            clauses.append("(" + " OR ".join(sev_conds) + ")")
+
     # Rule filter
     rule = filters.get("rule")
     if rule:
@@ -370,26 +393,37 @@ def _build_filter_clause(
 
 def get_merchant_ids(db_path: Optional[Path] = None) -> List[str]:
     """Retrieve distinct merchant IDs."""
+    target = Path(db_path) if db_path is not None else config.DB_PATH
+    if not target.exists():
+        return []
+    conn = None
     try:
-        conn = get_connection(db_path)
+        conn = get_connection(target)
         cursor = conn.execute("SELECT merchant_id FROM dim_merchants ORDER BY merchant_id ASC;")
-        mids = [row["merchant_id"] for row in cursor.fetchall()]
-        conn.close()
-        return mids
+        return [row["merchant_id"] for row in cursor.fetchall()]
     except sqlite3.OperationalError:
         return []
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def get_latest_run(db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """Retrieve details of the most recent pipeline run."""
+    target = Path(db_path) if db_path is not None else config.DB_PATH
+    if not target.exists():
+        return None
+    conn = None
     try:
-        conn = get_connection(db_path)
+        conn = get_connection(target)
         cursor = conn.execute("SELECT * FROM pipeline_runs ORDER BY started_at DESC LIMIT 1;")
         row = cursor.fetchone()
-        conn.close()
         return dict(row) if row else None
     except sqlite3.OperationalError:
         return None
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 def get_ledger(

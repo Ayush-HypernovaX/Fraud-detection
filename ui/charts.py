@@ -17,9 +17,9 @@ def _apply_theme(fig: go.Figure) -> go.Figure:
     """Apply consistent styling and layout parameters to any Plotly figure."""
     fig.update_layout(
         template="plotly_white",
-        margin=dict(l=40, r=24, t=50, b=40),
+        margin=dict(l=40, r=24, t=60, b=40),
         font=dict(family="Inter, -apple-system, sans-serif", color=config.THEME_COLORS["text"], size=12),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1, font=dict(size=11)),
+        legend=dict(orientation="h", yanchor="bottom", y=1.06, xanchor="right", x=1, font=dict(size=11)),
         hoverlabel=dict(bgcolor="white", font_size=12, bordercolor="#E2E8F0"),
         plot_bgcolor="#FAFBFC",
         paper_bgcolor="#FFFFFF",
@@ -45,8 +45,11 @@ def fig_daily_trend(df_daily: pd.DataFrame) -> go.Figure:
                 x=df_daily["date"],
                 y=df_daily["captured_rupees"],
                 name="Captured (₹)",
-                line=dict(color=config.THEME_COLORS["primary"], width=2),
+                line=dict(color=config.THEME_COLORS["primary"], width=2.4),
+                fill="tozeroy",
+                fillcolor="rgba(30, 58, 138, 0.06)",
                 mode="lines+markers",
+                marker=dict(size=5),
                 hovertemplate="Date: %{x}<br>Captured: ₹%{y:,.2f}<extra></extra>",
             ),
             secondary_y=False,
@@ -57,8 +60,9 @@ def fig_daily_trend(df_daily: pd.DataFrame) -> go.Figure:
                 x=df_daily["date"],
                 y=df_daily["refunded_rupees"],
                 name="Refunded (₹)",
-                line=dict(color=config.THEME_COLORS["warning"], width=2),
+                line=dict(color=config.THEME_COLORS["warning"], width=2.2),
                 mode="lines+markers",
+                marker=dict(size=5),
                 hovertemplate="Date: %{x}<br>Refunded: ₹%{y:,.2f}<extra></extra>",
             ),
             secondary_y=False,
@@ -80,7 +84,7 @@ def fig_daily_trend(df_daily: pd.DataFrame) -> go.Figure:
     fig.update_xaxes(title_text="Date")
     fig.update_yaxes(title_text="Amount (₹)", secondary_y=False)
     fig.update_yaxes(title_text="Anomaly Count", secondary_y=True, showgrid=False)
-    fig.update_layout(title="Daily Transaction Value & Anomaly Count")
+    fig.update_layout(title="Daily Transaction Value & Anomaly Count", hovermode="x unified")
     return _apply_theme(fig)
 
 

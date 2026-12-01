@@ -8,6 +8,28 @@ Returns: Typed accessors and mutators for global UI state.
 from typing import Any, Dict, Optional
 import streamlit as st
 
+_WIDGET_DEFAULTS = {
+    "sb_merchants": [],
+    "sb_categories": [],
+    "sb_methods": [],
+    "sb_channels": [],
+    "sb_severities": [],
+    "sb_date_range": (),
+}
+
+
+def _empty_filters() -> Dict[str, Any]:
+    """Return a fresh empty filter dictionary."""
+    return {
+        "date_range": None,
+        "merchants": [],
+        "categories": [],
+        "payment_methods": [],
+        "channels": [],
+        "severities": [],
+        "rule": None,
+    }
+
 
 def init_session_state() -> None:
     """Initialize default session state keys if not already present."""
@@ -15,21 +37,20 @@ def init_session_state() -> None:
         st.session_state["selected_payment_id"] = None
 
     if "filters" not in st.session_state:
-        st.session_state["filters"] = {
-            "date_range": None,
-            "merchants": [],
-            "categories": [],
-            "payment_methods": [],
-            "channels": [],
-            "severities": [],
-            "rule": None,
-        }
+        st.session_state["filters"] = _empty_filters()
 
     if "show_validation" not in st.session_state:
         st.session_state["show_validation"] = False
 
     if "pipeline_run_counter" not in st.session_state:
         st.session_state["pipeline_run_counter"] = 0
+
+    for k, default_val in _WIDGET_DEFAULTS.items():
+        if k not in st.session_state:
+            st.session_state[k] = list(default_val) if isinstance(default_val, list) else default_val
+
+    if "sb_show_validation" not in st.session_state:
+        st.session_state["sb_show_validation"] = st.session_state["show_validation"]
 
 
 def get_selected_payment_id() -> Optional[str]:
@@ -44,17 +65,11 @@ def set_selected_payment_id(payment_id: Optional[str]) -> None:
 
 def get_filters() -> Dict[str, Any]:
     """Return a dictionary of the active sidebar filters."""
-    return st.session_state.get("filters", {})
+    return st.session_state.get("filters", _empty_filters())
 
 
 def clear_filters() -> None:
-    """Reset all sidebar filters to their default empty states."""
-    st.session_state["filters"] = {
-        "date_range": None,
-        "merchants": [],
-        "categories": [],
-        "payment_methods": [],
-        "channels": [],
-        "severities": [],
-        "rule": None,
-    }
+    """Reset all sidebar filters and bound widget keys to default empty states."""
+    st.session_state["filters"] = _empty_filters()
+    for k, default_val in _WIDGET_DEFAULTS.items():
+        st.session_state[k] = list(default_val) if isinstance(default_val, list) else default_val

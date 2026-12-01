@@ -14,12 +14,53 @@ def get_severity_color(severity: str) -> str:
 
 
 def get_custom_css() -> str:
-    """Return custom CSS to inject into Streamlit for a polished, modern UI."""
+    """Return custom CSS to inject into Streamlit for a polished, executive UI."""
     return f"""
     <style>
-    /* ── Global typography ── */
+    /* ── Layout & typography ── */
     html, body, [class*="st-"] {{
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }}
+    .main .block-container {{
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
+        max-width: 1400px;
+    }}
+    h1 {{
+        letter-spacing: -0.02em;
+        font-weight: 800 !important;
+        color: {config.THEME_COLORS["text"]};
+    }}
+
+    /* ── Branded sidebar header ── */
+    .sidebar-brand {{
+        background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
+        color: #FFFFFF;
+        padding: 14px 16px;
+        border-radius: 10px;
+        margin-bottom: 14px;
+        box-shadow: 0 2px 8px rgba(30, 58, 138, 0.18);
+    }}
+    .sidebar-brand-title {{
+        font-size: 1.12rem;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+    }}
+    .sidebar-brand-sub {{
+        font-size: 0.76rem;
+        color: #DBEAFE;
+        margin-top: 2px;
+    }}
+    .sidebar-run-pill {{
+        display: inline-block;
+        margin-top: 8px;
+        background: rgba(255, 255, 255, 0.15);
+        color: #ECFDF5;
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        font-family: monospace;
     }}
 
     /* ── Metric cards ── */
@@ -28,7 +69,7 @@ def get_custom_css() -> str:
         border: 1px solid {config.THEME_COLORS["border"]};
         padding: 16px 20px;
         border-radius: 10px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.06);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.05);
         transition: box-shadow 0.2s ease, transform 0.15s ease;
     }}
     div[data-testid="stMetric"]:hover {{
@@ -38,57 +79,30 @@ def get_custom_css() -> str:
     div[data-testid="stMetric"] label {{
         color: {config.THEME_COLORS["muted"]};
         font-weight: 600;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         text-transform: uppercase;
         letter-spacing: 0.04em;
     }}
     div[data-testid="stMetric"] [data-testid="stMetricValue"] {{
         font-weight: 700;
+        font-variant-numeric: tabular-nums;
         color: {config.THEME_COLORS["text"]};
     }}
 
-    /* ── Clean container borders ── */
-    div[data-testid="stVerticalBlock"] > div[style*="border"] {{
-        border-color: {config.THEME_COLORS["border"]} !important;
-        border-radius: 10px !important;
-    }}
-
-    /* ── Severity badge pill ── */
-    .severity-badge {{
-        display: inline-block;
-        padding: 3px 10px;
-        border-radius: 20px;
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        line-height: 1.6;
-    }}
-
-    /* ── Info callout banner ── */
-    .info-callout {{
-        background: linear-gradient(90deg, #EFF6FF 0%, #F0F9FF 100%);
-        border-left: 4px solid {config.THEME_COLORS["secondary"]};
-        padding: 12px 16px;
-        border-radius: 6px;
-        margin-bottom: 14px;
-        font-size: 0.9rem;
-        color: {config.THEME_COLORS["text"]};
-    }}
-
-    /* ── KPI accent strip on cards ── */
+    /* ── KPI accent strip cards ── */
     .kpi-card {{
         background: #FFFFFF;
         border: 1px solid {config.THEME_COLORS["border"]};
         border-radius: 10px;
-        padding: 18px 20px;
+        padding: 16px 18px 16px 20px;
         box-shadow: 0 1px 3px rgba(0,0,0,0.04);
         position: relative;
         overflow: hidden;
-        transition: box-shadow 0.2s ease;
+        transition: box-shadow 0.2s ease, transform 0.15s ease;
     }}
     .kpi-card:hover {{
-        box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+        box-shadow: 0 6px 16px rgba(15,23,42,0.08);
+        transform: translateY(-1px);
     }}
     .kpi-card::before {{
         content: '';
@@ -103,17 +117,55 @@ def get_custom_css() -> str:
     .kpi-card.accent-amber::before {{ background: {config.THEME_COLORS["warning"]}; }}
     .kpi-card .kpi-label {{
         color: {config.THEME_COLORS["muted"]};
-        font-weight: 600;
+        font-weight: 700;
         font-size: 0.72rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
     }}
     .kpi-card .kpi-value {{
         color: {config.THEME_COLORS["text"]};
         font-weight: 800;
-        font-size: 1.5rem;
+        font-size: 1.48rem;
+        font-variant-numeric: tabular-nums;
         line-height: 1.2;
+    }}
+    .kpi-card .kpi-sub {{
+        color: {config.THEME_COLORS["muted"]};
+        font-size: 0.76rem;
+        margin-top: 5px;
+    }}
+
+    /* ── Filter chips ── */
+    .filter-strip {{
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 0 4px 0;
+    }}
+    .filter-chip {{
+        display: inline-flex;
+        align-items: center;
+        background: #EFF6FF;
+        color: #1E40AF;
+        border: 1px solid #BFDBFE;
+        border-radius: 16px;
+        padding: 2px 10px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }}
+
+    /* ── Severity badge pill ── */
+    .severity-badge {{
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        line-height: 1.6;
     }}
 
     /* ── Progress bar ── */
@@ -140,13 +192,15 @@ def get_custom_css() -> str:
         transition: box-shadow 0.15s ease;
     }}
     .finding-card:hover {{
-        box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        box-shadow: 0 3px 10px rgba(15,23,42,0.06);
     }}
     .finding-card .rule-header {{
         display: flex;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 8px;
+        gap: 8px;
+        flex-wrap: wrap;
     }}
     .finding-card .rule-name {{
         font-weight: 700;
@@ -155,7 +209,7 @@ def get_custom_css() -> str:
     }}
     .finding-card .rule-points {{
         font-weight: 700;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         padding: 2px 10px;
         border-radius: 20px;
     }}
@@ -163,11 +217,12 @@ def get_custom_css() -> str:
         color: #334155;
         font-size: 0.9rem;
         margin: 6px 0;
-        line-height: 1.5;
+        line-height: 1.55;
     }}
     .finding-card .rule-evidence {{
         color: {config.THEME_COLORS["muted"]};
         font-size: 0.78rem;
+        word-break: break-word;
     }}
 
     /* ── Status match/mismatch labels ── */
@@ -182,24 +237,18 @@ def get_custom_css() -> str:
         font-size: 0.9rem;
     }}
 
-    /* ── Tabs visual refinement ── */
+    /* ── Tabs & sidebar polish ── */
     button[data-baseweb="tab"] {{
         font-weight: 600;
         font-size: 0.88rem;
     }}
-
-    /* ── Sidebar polish ── */
     section[data-testid="stSidebar"] {{
         background: linear-gradient(180deg, #F8FAFC 0%, #F1F5F9 100%);
     }}
-    section[data-testid="stSidebar"] .stMarkdown h1,
-    section[data-testid="stSidebar"] .stMarkdown h2 {{
-        color: {config.THEME_COLORS["primary"]};
-    }}
-
-    /* ── Dataframe alternating rows ── */
-    div[data-testid="stDataFrame"] table tbody tr:nth-child(even) {{
-        background-color: #F8FAFC;
+    div[data-testid="stDataFrame"] {{
+        border: 1px solid {config.THEME_COLORS["border"]};
+        border-radius: 8px;
+        overflow: hidden;
     }}
     </style>
     """

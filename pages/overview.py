@@ -55,10 +55,9 @@ def render() -> None:
     st.caption("Executive visibility into transaction volumes, lifecycle health, break rates, and explainable anomalies.")
 
     filters = get_filters()
-    active_count = sum(1 for k, v in filters.items() if v)
-    components.render_filter_summary(active_count, clear_filters)
+    active_count = sum(1 for v in filters.values() if v)
+    components.render_filter_summary(active_count, clear_filters, filters)
 
-    # Check database readiness
     latest_run = store.get_latest_run()
     run_id = latest_run["run_id"] if latest_run else None
     if not run_id:
@@ -75,30 +74,29 @@ def render() -> None:
     with k1:
         components.render_kpi_card("Total Payments", components.format_count(m.get("total_payments")), accent="blue", subtitle="Evaluated in ledger")
     with k2:
-        components.render_kpi_card("Captured Value", components.format_rupees(int(m.get("total_captured_rupees", 0) * 100)), accent="green", subtitle="Gross settled value")
+        components.render_kpi_card("Captured Value", components.format_rupees(int(round(m.get("total_captured_rupees", 0) * 100))), accent="green", subtitle="Gross settled value")
     with k3:
-        components.render_kpi_card("Net Settlement", components.format_rupees(int(m.get("total_net_rupees", 0) * 100)), accent="green", subtitle="After refunds")
+        components.render_kpi_card("Net Settlement", components.format_rupees(int(round(m.get("total_net_rupees", 0) * 100))), accent="green", subtitle="After completed refunds")
     with k4:
         break_pct = m.get("M1_break_rate", 0.0) * 100
         accent = "red" if break_pct > 10 else "amber" if break_pct > 5 else "green"
-        components.render_kpi_card("Break Rate (M1)", f"{break_pct:.2f}%", accent=accent, subtitle="Lifecycle breaks")
+        components.render_kpi_card("Break Rate (M1)", f"{break_pct:.2f}%", accent=accent, subtitle=f"{m.get('M1_break_count', 0):,} lifecycle breaks")
 
-    st.write("")  # spacer
+    st.write("")
 
     k5, k6, k7, k8 = st.columns(4)
     with k5:
-        components.render_kpi_card("Money at Risk (M2)", components.format_rupees(int(m.get("M2_money_at_risk_rupees", 0) * 100)), accent="red", subtitle="Financial exposure")
+        components.render_kpi_card("Money at Risk (M2)", components.format_rupees(int(round(m.get("M2_money_at_risk_rupees", 0) * 100))), accent="red", subtitle="Non-overlapping exposure")
     with k6:
-        components.render_kpi_card("Review Queue (M7)", components.format_count(m.get("M7_queue_size")), accent="amber", subtitle=f"Score ≥ 20")
+        components.render_kpi_card("Review Queue (M7)", components.format_count(m.get("M7_queue_size")), accent="amber", subtitle="Risk score ≥ 20")
     with k7:
         retry_pct = m.get("M3_retry_success_rate", 0.0) * 100
-        components.render_kpi_card("Retry Success (M3)", f"{retry_pct:.1f}%", accent="green", subtitle="Recovered payments")
+        components.render_kpi_card("Retry Success (M3)", f"{retry_pct:.1f}%", accent="green", subtitle="Recovered failed payments")
     with k8:
-        # Review progress
         q_size = m.get("M7_queue_size", 0)
         reviewed = m.get("M8_reviewed_count", 0) or 0
         rev_pct = (reviewed / q_size * 100) if q_size > 0 else 0.0
-        components.render_kpi_card("Review Progress", f"{rev_pct:.0f}%", accent="blue", subtitle=f"{reviewed:,} of {q_size:,} reviewed")
+        components.render_kpi_card("Review Progress", f"{rev_pct:.0f}%", accent="blue", subtitle=f"{reviewed:,} of {q_size:,} triaged")
 
     st.divider()
 
@@ -111,25 +109,25 @@ def render() -> None:
     col_story1, col_story2 = st.columns([1, 1])
     with col_story1:
         st.markdown(
-            """<div style="background:linear-gradient(135deg,#F0FDF4,#ECFDF5);border:1px solid #BBF7D0;border-radius:10px;padding:18px 22px;">
+            f"""<div style="background:linear-gradient(135deg,#F0FDF4,#ECFDF5);border:1px solid #BBF7D0;border-radius:10px;padding:18px 22px;height:100%;">
                 <h4 style="color:#166534;margin:0 0 10px 0;font-size:1rem;">✅ Routine & Handled Traffic</h4>
                 <ul style="color:#15803D;font-size:0.9rem;margin:0;padding-left:20px;line-height:1.8;">
-                    <li><strong>Exact Duplicates (L1):</strong> Dropped cleanly at ingestion</li>
+                    <li><strong>Duplicate Noise Filtered (M6):</strong> {m.get('M6_duplicate_noise_count', 0):,} drops ({m.get('M6_duplicate_noise_pct', 0.0):.1f}%)</li>
                     <li><strong>Idempotent Redeliveries (L2):</strong> De-duplicated automatically</li>
-                    <li><strong>Successful Retries:</strong> Recovered after initial failure</li>
-                    <li><strong>Legitimate Settlements:</strong> Reconciled correctly</li>
+                    <li><strong>Successful Retries (M3):</strong> {m.get('M3_retry_success_payments', 0):,} recovered cleanly</li>
+                    <li><strong>Partial Refund Share (M5):</strong> {m.get('M5_partial_refund_share', 0.0) * 100:.1f}% legitimate settlements</li>
                 </ul>
             </div>""",
             unsafe_allow_html=True,
         )
     with col_story2:
         st.markdown(
-            f"""<div style="background:linear-gradient(135deg,#FEF2F2,#FFF1F2);border:1px solid #FECACA;border-radius:10px;padding:18px 22px;">
+            f"""<div style="background:linear-gradient(135deg,#FEF2F2,#FFF1F2);border:1px solid #FECACA;border-radius:10px;padding:18px 22px;height:100%;">
                 <h4 style="color:#991B1B;margin:0 0 10px 0;font-size:1rem;">🔴 Prioritized for Investigation</h4>
                 <p style="color:#B91C1C;font-size:0.9rem;margin:0 0 12px 0;">
-                    <strong>{m.get('M7_queue_size', 0):,} payments</strong> require manual triage.
+                    <strong>{m.get('M7_queue_size', 0):,} payments</strong> require manual triage across severity tiers:
                 </p>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                     <span style="background:#FEE2E2;color:#991B1B;padding:4px 12px;border-radius:20px;font-size:0.78rem;font-weight:700;">CRITICAL {crit}</span>
                     <span style="background:#FFEDD5;color:#EA580C;padding:4px 12px;border-radius:20px;font-size:0.78rem;font-weight:700;">HIGH {high}</span>
                     <span style="background:#FEF3C7;color:#D97706;padding:4px 12px;border-radius:20px;font-size:0.78rem;font-weight:700;">MEDIUM {med}</span>
@@ -137,6 +135,31 @@ def render() -> None:
             </div>""",
             unsafe_allow_html=True,
         )
+        if st.button("🔍 Go to Review Queue →", key="btn_overview_to_queue", width="stretch"):
+            st.switch_page("pages/review_queue.py")
+
+    # ── Optional Synthetic Ground Truth Validation Panel ──
+    if st.session_state.get("show_validation") and m.get("M8_quality"):
+        st.divider()
+        q_metrics = m["M8_quality"]
+        st.markdown("##### 🧪 Synthetic Ground-Truth Validation (M8)")
+        v1, v2, v3, v4 = st.columns(4)
+        with v1:
+            components.render_kpi_card("Queue Precision", f"{q_metrics.get('overall_precision', 0)*100:.1f}%", accent="green", subtitle="Target ≥ 70%")
+        with v2:
+            components.render_kpi_card("Overall Recall", f"{q_metrics.get('overall_recall', 0)*100:.1f}%", accent="blue", subtitle="Injected anomalies")
+        with v3:
+            components.render_kpi_card("True Positives", f"{q_metrics.get('true_positives', 0):,}", accent="green")
+        with v4:
+            components.render_kpi_card("False Positives", f"{q_metrics.get('false_positives', 0):,}", accent="amber")
+
+        per_type = q_metrics.get("per_type_recall", {})
+        if per_type:
+            val_rows = [
+                {"Anomaly Type": k, "Injected": v["count"], "Detected": v["detected"], "Recall (%)": round(v["recall"] * 100, 1)}
+                for k, v in sorted(per_type.items())
+            ]
+            st.dataframe(pd.DataFrame(val_rows), width="stretch", hide_index=True)
 
     st.divider()
 
@@ -149,7 +172,7 @@ def render() -> None:
         if df_daily.empty:
             components.render_empty_state()
         else:
-            st.plotly_chart(charts.fig_daily_trend(df_daily), use_container_width=True)
+            st.plotly_chart(charts.fig_daily_trend(df_daily), width="stretch")
 
     with chart_col2:
         st.markdown("##### 🔄 Lifecycle State Distribution")
@@ -157,7 +180,7 @@ def render() -> None:
         if df_life.empty:
             components.render_empty_state()
         else:
-            st.plotly_chart(charts.fig_lifecycle_distribution(df_life), use_container_width=True)
+            st.plotly_chart(charts.fig_lifecycle_distribution(df_life), width="stretch")
 
     chart_col3, chart_col4 = st.columns(2)
 
@@ -167,11 +190,11 @@ def render() -> None:
         if df_rules.empty:
             components.render_empty_state()
         else:
-            st.plotly_chart(charts.fig_findings_by_rule(df_rules), use_container_width=True)
+            st.plotly_chart(charts.fig_findings_by_rule(df_rules), width="stretch")
             rule_options = ["None"] + df_rules["rule_name"].tolist()
             chosen_rule = st.selectbox("Inspect cases for rule:", options=rule_options, key="sb_rule_inspect")
             if chosen_rule != "None":
-                if st.button(f"→ Open Queue filtered to {chosen_rule}"):
+                if st.button(f"→ Open Queue filtered to {chosen_rule}", key="btn_open_rule_queue"):
                     st.session_state["filters"]["rule"] = chosen_rule
                     st.switch_page("pages/review_queue.py")
 
@@ -181,7 +204,7 @@ def render() -> None:
         if df_merch.empty:
             components.render_empty_state()
         else:
-            st.plotly_chart(charts.fig_merchant_exposure(df_merch), use_container_width=True)
+            st.plotly_chart(charts.fig_merchant_exposure(df_merch), width="stretch")
 
     chart_col5, chart_col6 = st.columns(2)
 
@@ -191,7 +214,7 @@ def render() -> None:
         if df_sev.empty:
             components.render_empty_state()
         else:
-            st.plotly_chart(charts.fig_severity_donut(df_sev), use_container_width=True)
+            st.plotly_chart(charts.fig_severity_donut(df_sev), width="stretch")
 
     with chart_col6:
         st.markdown("##### 🕐 Anomaly Temporal Heatmap")
@@ -199,7 +222,7 @@ def render() -> None:
         if df_heat.empty:
             components.render_empty_state()
         else:
-            st.plotly_chart(charts.fig_time_heatmap(df_heat), use_container_width=True)
+            st.plotly_chart(charts.fig_time_heatmap(df_heat), width="stretch")
 
     st.divider()
 

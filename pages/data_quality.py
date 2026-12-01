@@ -23,7 +23,6 @@ def render() -> None:
     total = len(invariants)
     all_passed = passed == total
 
-    # Summary strip
     i1, i2 = st.columns([1, 3])
     with i1:
         accent = "green" if all_passed else "red"
@@ -35,7 +34,6 @@ def render() -> None:
 
     st.write("")
 
-    # Detail cards in 2 columns
     inv_cols = st.columns(2)
     for idx, inv in enumerate(invariants):
         col = inv_cols[idx % 2]
@@ -66,9 +64,9 @@ def render() -> None:
     if df_waterfall.empty:
         components.render_empty_state("No ingestion statistics available.")
     else:
-        st.plotly_chart(charts.fig_data_waterfall(df_waterfall), use_container_width=True)
+        st.plotly_chart(charts.fig_data_waterfall(df_waterfall), width="stretch")
         with st.expander("View raw waterfall data"):
-            st.dataframe(df_waterfall, use_container_width=True, hide_index=True)
+            st.dataframe(df_waterfall, width="stretch", hide_index=True)
 
     st.divider()
 
@@ -98,7 +96,7 @@ def render() -> None:
             if rule_filter:
                 filtered_dq = filtered_dq[filtered_dq["rule"].isin(rule_filter)]
 
-            st.dataframe(filtered_dq, use_container_width=True, hide_index=True)
+            st.dataframe(filtered_dq, width="stretch", hide_index=True)
 
     with tab_orphans:
         df_orphans = dq_summary["orphans"]
@@ -106,14 +104,14 @@ def render() -> None:
             st.success("No disconnected orphan records detected. ✅")
         else:
             st.warning(f"⚠️ {len(df_orphans)} orphan records — references to payment IDs absent from transactions.")
-            st.dataframe(df_orphans, use_container_width=True, hide_index=True)
+            st.dataframe(df_orphans, width="stretch", hide_index=True)
 
     with tab_dropped:
         df_dr = dq_summary["events_dropped"]
         if df_dr.empty:
             components.render_empty_state("No events dropped as duplicates.")
         else:
-            st.dataframe(df_dr, use_container_width=True, hide_index=True)
+            st.dataframe(df_dr, width="stretch", hide_index=True)
 
 
 from streamlit.runtime import exists

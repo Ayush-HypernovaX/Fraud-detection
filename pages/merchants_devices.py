@@ -17,8 +17,8 @@ def render() -> None:
     st.caption("Inspect merchant performance, refund anomalies, and shared device clusters.")
 
     filters = get_filters()
-    active_count = sum(1 for k, v in filters.items() if v)
-    components.render_filter_summary(active_count, clear_filters)
+    active_count = sum(1 for v in filters.values() if v)
+    components.render_filter_summary(active_count, clear_filters, filters)
 
     tab_merchants, tab_devices, tab_velocity = st.tabs([
         "🏪 Merchant Portfolios", "📱 Device Clusters", "⚡ Customer Velocity"
@@ -31,7 +31,6 @@ def render() -> None:
         if df_merchants.empty:
             components.render_empty_state("No merchant records available.")
         else:
-            # Summary strip
             m1, m2, m3 = st.columns(3)
             with m1:
                 components.render_kpi_card("Total Merchants", str(len(df_merchants)), accent="blue")
@@ -43,6 +42,7 @@ def render() -> None:
                 components.render_kpi_card("Total Exposure", f"₹{total_exp:,.0f}", accent="red")
 
             st.write("")
+            st.caption("Select a merchant row to view its daily refund trajectory and flagged cases.")
 
             display_m = df_merchants.copy()
             display_m["Captured (₹)"] = display_m["captured_rupees"].apply(lambda x: f"₹{x:,.2f}")
@@ -61,7 +61,7 @@ def render() -> None:
 
             event_m = st.dataframe(
                 display_m[m_cols].rename(columns=renamed_m),
-                use_container_width=True, hide_index=True,
+                width="stretch", hide_index=True,
                 selection_mode="single-row", on_select="rerun",
                 key="merchants_table",
             )
@@ -80,14 +80,14 @@ def render() -> None:
                 m_daily = store.get_daily_summary(filters={"merchants": [sel_mid]})
                 if not m_daily.empty:
                     m_daily["refund_rate"] = m_daily["refunded_rupees"] / m_daily["captured_rupees"].replace(0, 1)
-                    st.plotly_chart(charts.fig_merchant_refund_trend(m_daily, med_rate), use_container_width=True)
+                    st.plotly_chart(charts.fig_merchant_refund_trend(m_daily, med_rate), width="stretch")
 
                 m_queue = store.get_queue(min_score=1, filters={"merchants": [sel_mid]})
                 if not m_queue.empty:
                     st.caption(f"Flagged cases ({len(m_queue)}):")
                     st.dataframe(
                         m_queue[["rank", "payment_id", "risk_score", "severity", "rule_names", "current_decision"]],
-                        use_container_width=True, hide_index=True,
+                        width="stretch", hide_index=True,
                     )
                 else:
                     st.info("No flagged cases for this merchant.")
@@ -99,7 +99,6 @@ def render() -> None:
         if df_devices.empty:
             components.render_empty_state("No device data available.")
         else:
-            # Highlight shared devices
             shared = df_devices[df_devices["distinct_customers_30d"] >= 5]
             d1, d2 = st.columns(2)
             with d1:
@@ -108,6 +107,7 @@ def render() -> None:
                 components.render_kpi_card("Shared Devices (5+ users)", str(len(shared)), accent="red")
 
             st.write("")
+            st.caption("Select a device row to inspect hardware-linked transactions.")
 
             dev_display = df_devices.copy()
             dev_display["Failure Rate"] = (dev_display["failed_ratio_30d"] * 100.0).apply(lambda x: f"{x:.1f}%")
@@ -124,24 +124,25 @@ def render() -> None:
 
             event_dev = st.dataframe(
                 dev_display[dev_cols].rename(columns=renamed_dev),
-                use_container_width=True, hide_index=True,
+                width="stretch", hide_index=True,
                 selection_mode="single-row", on_select="rerun",
                 key="devices_table",
             )
 
             selected_d_rows = event_dev.selection.rows if event_dev and event_dev.selection else []
             if selected_d_rows:
-                sel_d_idx = selected_d_rows[0]
-                sel_did = df_devices.iloc[sel_d_idx]["device_id"]
+                sel_did = df_devices.iloc[selected_d_rows[0]]["device_id"]
 
                 st.divider()
                 st.markdown(f"##### 🔎 Device: `{sel_did}`")
 
                 dev_ledger = store.get_ledger(filters={}, search_term=sel_did, limit=50)
                 if not dev_ledger.empty:
+                    dev_l_disp = dev_ledger.copy()
+                    dev_l_disp["Captured (₹)"] = (dev_l_disp["captured_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
                     st.dataframe(
-                        dev_ledger[["payment_id", "customer_id", "first_event_ts", "expected_state", "captured_minor"]],
-                        use_container_width=True, hide_index=True,
+                        dev_l_disp[["payment_id", "customer_id", "first_event_ts", "expected_state", "Captured (₹)"]],
+                        width="stretch", hide_index=True,
                     )
                 else:
                     st.info("No matching records for this device.")
@@ -154,9 +155,11 @@ def render() -> None:
         if r08_queue.empty:
             components.render_empty_state("No refund velocity spikes detected.")
         else:
+            r08_disp = r08_queue.copy()
+            r08_disp["Exposure (₹)"] = (r08_disp["exposure_minor"] / 100.0).apply(lambda x: f"₹{x:,.2f}")
             st.dataframe(
-                r08_queue[["payment_id", "customer_id", "merchant_name", "risk_score", "exposure_minor", "current_decision"]],
-                use_container_width=True, hide_index=True,
+                r08_disp[["payment_id", "customer_id", "merchant_name", "risk_score", "Exposure (₹)", "current_decision"]],
+                width="stretch", hide_index=True,
             )
 
 
